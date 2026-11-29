@@ -13,6 +13,7 @@ from nut2mqtt import (
     build_state_topic,
     build_switch_discovery,
     configure_tls,
+    connect_mqtt,
     first_value,
     load_last_values,
     make_entity_id,
@@ -209,6 +210,39 @@ class TestConfigureTls:
             certfile="certs/client.crt",
             keyfile="certs/client.key",
         )
+
+
+# --- connect_mqtt ---
+
+
+class TestConnectMqtt:
+    @patch("nut2mqtt.mqtt.Client")
+    def test_cert_only_login_skips_username(self, mock_client_cls):
+        conf = {
+            "broker": "mqtt.local",
+            "port": 8883,
+            "client_cert": "certs/client.crt",
+            "client_key": "certs/client.key",
+        }
+        client = connect_mqtt(conf, "avail")
+        client.username_pw_set.assert_not_called()
+        client.tls_set.assert_called_once()
+        client.connect.assert_called_once_with("mqtt.local", 8883, 60)
+
+    @patch("nut2mqtt.mqtt.Client")
+    def test_username_login(self, mock_client_cls):
+        conf = {**MINIMAL_CONFIG["mqtt"], "port": 1883}
+        client = connect_mqtt(conf, "avail")
+        client.username_pw_set.assert_called_once_with(conf["username"], conf["password"])
+        client.tls_set.assert_not_called()
+
+    @patch("nut2mqtt.mqtt.Client")
+    def test_bad_cert_exits_cleanly(self, mock_client_cls):
+        mock_client_cls.return_value.tls_set.side_effect = FileNotFoundError("certs/ca.crt")
+        conf = {"broker": "mqtt.local", "port": 8883, "ca_cert": "certs/ca.crt"}
+        with pytest.raises(SystemExit):
+            connect_mqtt(conf, "avail")
+        mock_client_cls.return_value.connect.assert_not_called()
 
 
 # --- sanitize_slug ---

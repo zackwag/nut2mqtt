@@ -116,7 +116,11 @@ python3 nut2mqtt.py
 Relative paths are resolved from the working directory (`/data` in the
 container, so `certs/ca.crt` is `/data/certs/ca.crt`). The broker's certificate
 must match the name or address in `broker`. Remember to set `port` to the
-broker's TLS listener (usually `8883`).
+broker's TLS listener (usually `8883`). Write `tls` as an unquoted `true` /
+`false`; a quoted `"false"` is a non-empty string and turns TLS on.
+
+Certificates and keys are read once at startup, so restart the bridge after
+renewing them.
 
 ### `ups`
 
@@ -277,6 +281,10 @@ docker exec nut2mqtt upsc ups
 (so Home Assistant sensor state survives a restart) and `device_info.json` (the
 last known-good UPS manufacturer/model/firmware, so a restart doesn't briefly
 publish "unknown" before the driver has polled them back).
+
+For a TLS connection with certificate files (see the `mqtt` config reference),
+mount them too, e.g. `-v "$PWD/certs:/data/certs:ro"`, and point `ca_cert` /
+`client_cert` / `client_key` at `certs/...`.
 
 To expose the NUT server to your LAN (e.g. for Home Assistant's own NUT
 integration), set `LISTEN 0.0.0.0 3493` in `nut/upsd.conf` and add `-p 3493:3493`

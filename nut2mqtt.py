@@ -432,7 +432,11 @@ def connect_mqtt(mqtt_conf, sensor_availability_topic):
     )
     if mqtt_conf.get("username"):
         client.username_pw_set(mqtt_conf["username"], mqtt_conf.get("password"))
-    use_tls = configure_tls(client, mqtt_conf)
+    try:
+        use_tls = configure_tls(client, mqtt_conf)
+    except OSError as e:  # covers ssl.SSLError (bad cert/key) and missing files
+        log_error(f"Failed to set up MQTT TLS: {e}")
+        sys.exit(1)
     client.connect(mqtt_conf["broker"], mqtt_conf["port"], 60)
     client.loop_start()
     log_info(
