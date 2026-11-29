@@ -25,6 +25,7 @@ DEVICE_IDENTITY_FIELDS = ("manufacturer", "model", "sw_version")
 # Default Config Values
 DEFAULT_CLIENT_ID = "nut2mqtt"
 DEFAULT_BASE_TOPIC = "nut2mqtt"
+DEFAULT_MQTT_PORT = 1883
 DEFAULT_POLL_INTERVAL = 30
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_RETRY_DELAY = 2
@@ -888,6 +889,7 @@ def main():
     config = load_config()
 
     mqtt_conf = config["mqtt"]
+    mqtt_conf.setdefault("port", DEFAULT_MQTT_PORT)
     ups_conf = config["ups"]
 
     base_topic = mqtt_conf.get("base_topic", DEFAULT_BASE_TOPIC)
