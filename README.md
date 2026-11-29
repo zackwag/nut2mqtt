@@ -104,9 +104,9 @@ python3 nut2mqtt.py
 | --- | --- | --- | --- |
 | `broker` | ✅ | — | MQTT broker IP address |
 | `port` | ❌ | `1883` | MQTT broker port |
-| `username` | ⚠️ | — | MQTT broker username. Optional when `client_cert` is set |
-| `password` | ⚠️ | — | MQTT broker password. Required whenever `username` is set |
-| `tls` | ❌ | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three keys below |
+| `username` | ⚠️ | — | MQTT broker username. Optional when `client_cert` is set, but then `username` and `password` go together |
+| `password` | ⚠️ | — | MQTT broker password. Required whenever `username` is set, and vice versa |
+| `tls` | ❌ | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three keys below; setting it to `false` alongside them is a config error |
 | `ca_cert` | ❌ | — | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
 | `client_cert` | ❌ | — | Path to a client certificate (PEM) for brokers that require one. Needs `client_key` |
 | `client_key` | ❌ | — | Path to the client certificate's private key (PEM, unencrypted) |
@@ -116,8 +116,7 @@ python3 nut2mqtt.py
 Relative paths are resolved from the working directory (`/data` in the
 container, so `certs/ca.crt` is `/data/certs/ca.crt`). The broker's certificate
 must match the name or address in `broker`. Remember to set `port` to the
-broker's TLS listener (usually `8883`). Write `tls` as an unquoted `true` /
-`false`; a quoted `"false"` is a non-empty string and turns TLS on.
+broker's TLS listener (usually `8883`).
 
 Certificates and keys are read once at startup, so restart the bridge after
 renewing them.

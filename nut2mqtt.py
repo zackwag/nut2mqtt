@@ -123,9 +123,15 @@ def validate_config(config):
         raise ValueError(
             "Config keys 'mqtt.client_cert' and 'mqtt.client_key' must be set together"
         )
+    if "tls" in mqtt_conf and not isinstance(mqtt_conf["tls"], bool):
+        raise ValueError("Config key 'mqtt.tls' must be true or false (unquoted)")
+    tls_files = [k for k in ("ca_cert", "client_cert", "client_key") if mqtt_conf.get(k)]
+    if mqtt_conf.get("tls") is False and tls_files:
+        raise ValueError(f"Config key 'mqtt.tls' is false but {', '.join(tls_files)} is set")
     if mqtt_conf.get("client_cert"):
-        # A client certificate can be the whole login; a username is optional.
-        if mqtt_conf.get("username"):
+        # A client certificate can be the whole login; username / password are optional as a pair.
+        if mqtt_conf.get("username") or mqtt_conf.get("password"):
+            require_config(config, "mqtt", "username")
             require_config(config, "mqtt", "password")
     else:
         require_config(config, "mqtt", "username")

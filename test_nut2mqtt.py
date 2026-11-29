@@ -168,6 +168,36 @@ class TestValidateConfig:
         with pytest.raises(KeyError, match="mqtt.password"):
             validate_config(cfg)
 
+    def test_client_cert_with_password_still_needs_username(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "password": "p",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        with pytest.raises(KeyError, match="mqtt.username"):
+            validate_config(cfg)
+
+    def test_tls_false_with_cert_files_is_rejected(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": False, "ca_cert": "certs/ca.crt"},
+        }
+        with pytest.raises(ValueError, match="'mqtt.tls' is false but ca_cert"):
+            validate_config(cfg)
+
+    def test_tls_false_alone_is_fine(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": False}}
+        assert validate_config(cfg) is cfg
+
+    def test_quoted_tls_is_rejected(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": "false"}}
+        with pytest.raises(ValueError, match="must be true or false"):
+            validate_config(cfg)
+
     @pytest.mark.parametrize("only", ["client_cert", "client_key"])
     def test_client_cert_and_key_must_be_set_together(self, only):
         cfg = {
