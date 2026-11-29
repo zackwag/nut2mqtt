@@ -104,10 +104,22 @@ python3 nut2mqtt.py
 | --- | --- | --- | --- |
 | `broker` | ✅ | — | MQTT broker IP address |
 | `port` | ❌ | `1883` | MQTT broker port |
-| `username` | ✅ | — | MQTT broker username |
-| `password` | ✅ | — | MQTT broker password |
+| `username` | ⚠️ | — | MQTT broker username. Optional when `client_cert` is set, but then `username` and `password` go together |
+| `password` | ⚠️ | — | MQTT broker password. Required whenever `username` is set, and vice versa |
+| `tls` | ❌ | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three keys below; setting it to `false` alongside them is a config error |
+| `ca_cert` | ❌ | — | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `client_cert` | ❌ | — | Path to a client certificate (PEM) for brokers that require one. Needs `client_key` |
+| `client_key` | ❌ | — | Path to the client certificate's private key (PEM, unencrypted) |
 | `base_topic` | ❌ | `nut2mqtt` | Base MQTT topic prefix |
 | `client_id` | ❌ | `nut2mqtt` | MQTT client identifier |
+
+Relative paths are resolved from the working directory (`/data` in the
+container, so `certs/ca.crt` is `/data/certs/ca.crt`). The broker's certificate
+must match the name or address in `broker`. Remember to set `port` to the
+broker's TLS listener (usually `8883`).
+
+Certificates and keys are read once at startup, so restart the bridge after
+renewing them.
 
 ### `ups`
 
@@ -268,6 +280,10 @@ docker exec nut2mqtt upsc ups
 (so Home Assistant sensor state survives a restart) and `device_info.json` (the
 last known-good UPS manufacturer/model/firmware, so a restart doesn't briefly
 publish "unknown" before the driver has polled them back).
+
+For a TLS connection with certificate files (see the `mqtt` config reference),
+mount them too, e.g. `-v "$PWD/certs:/data/certs:ro"`, and point `ca_cert` /
+`client_cert` / `client_key` at `certs/...`.
 
 To expose the NUT server to your LAN (e.g. for Home Assistant's own NUT
 integration), set `LISTEN 0.0.0.0 3493` in `nut/upsd.conf` and add `-p 3493:3493`

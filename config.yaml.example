@@ -3,6 +3,14 @@ mqtt:
   port: 1883
   username: "[CHANGEME]"
   password: "[CHANGEME]"
+  # TLS (all optional). `tls: true` alone verifies the broker against the
+  # system trust store; `ca_cert` verifies against a private CA instead.
+  # A broker that requires client certificates also needs client_cert and
+  # client_key, and username / password may then be left out.
+  # tls: true
+  # ca_cert: "certs/ca.crt"
+  # client_cert: "certs/client.crt"
+  # client_key: "certs/client.key"
 
 ups:
   name: "[CHANGEME]"

@@ -12,6 +12,8 @@ from nut2mqtt import (
     build_sensor_discovery,
     build_state_topic,
     build_switch_discovery,
+    configure_tls,
+    connect_mqtt,
     first_value,
     load_last_values,
     make_entity_id,
@@ -135,6 +137,142 @@ class TestValidateConfig:
             ],
         }
         assert validate_config(cfg) is cfg
+
+    def test_missing_username_without_client_cert(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {"broker": "mqtt.local"}}
+        with pytest.raises(KeyError, match="mqtt.username"):
+            validate_config(cfg)
+
+    def test_client_cert_makes_username_optional(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "ca_cert": "certs/ca.crt",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        assert validate_config(cfg) is cfg
+
+    def test_client_cert_with_username_still_needs_password(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "username": "u",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        with pytest.raises(KeyError, match="mqtt.password"):
+            validate_config(cfg)
+
+    def test_client_cert_with_password_still_needs_username(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "password": "p",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        with pytest.raises(KeyError, match="mqtt.username"):
+            validate_config(cfg)
+
+    def test_tls_false_with_cert_files_is_rejected(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": False, "ca_cert": "certs/ca.crt"},
+        }
+        with pytest.raises(ValueError, match="'mqtt.tls' is false but ca_cert"):
+            validate_config(cfg)
+
+    def test_tls_false_alone_is_fine(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": False}}
+        assert validate_config(cfg) is cfg
+
+    def test_quoted_tls_is_rejected(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {**MINIMAL_CONFIG["mqtt"], "tls": "false"}}
+        with pytest.raises(ValueError, match="must be true or false"):
+            validate_config(cfg)
+
+    @pytest.mark.parametrize("only", ["client_cert", "client_key"])
+    def test_client_cert_and_key_must_be_set_together(self, only):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {**MINIMAL_CONFIG["mqtt"], only: "certs/client.pem"},
+        }
+        with pytest.raises(ValueError, match="must be set together"):
+            validate_config(cfg)
+
+
+# --- configure_tls ---
+
+
+class TestConfigureTls:
+    def test_off_by_default(self):
+        client = MagicMock()
+        assert configure_tls(client, MINIMAL_CONFIG["mqtt"]) is False
+        client.tls_set.assert_not_called()
+
+    def test_tls_flag_uses_system_trust_store(self):
+        client = MagicMock()
+        assert configure_tls(client, {"tls": True}) is True
+        client.tls_set.assert_called_once_with(ca_certs=None, certfile=None, keyfile=None)
+
+    def test_ca_cert_alone_enables_tls(self):
+        client = MagicMock()
+        assert configure_tls(client, {"ca_cert": "certs/ca.crt"}) is True
+        client.tls_set.assert_called_once_with(ca_certs="certs/ca.crt", certfile=None, keyfile=None)
+
+    def test_client_certificate(self):
+        client = MagicMock()
+        conf = {
+            "ca_cert": "certs/ca.crt",
+            "client_cert": "certs/client.crt",
+            "client_key": "certs/client.key",
+        }
+        assert configure_tls(client, conf) is True
+        client.tls_set.assert_called_once_with(
+            ca_certs="certs/ca.crt",
+            certfile="certs/client.crt",
+            keyfile="certs/client.key",
+        )
+
+
+# --- connect_mqtt ---
+
+
+class TestConnectMqtt:
+    @patch("nut2mqtt.mqtt.Client")
+    def test_cert_only_login_skips_username(self, mock_client_cls):
+        conf = {
+            "broker": "mqtt.local",
+            "port": 8883,
+            "client_cert": "certs/client.crt",
+            "client_key": "certs/client.key",
+        }
+        client = connect_mqtt(conf, "avail")
+        client.username_pw_set.assert_not_called()
+        client.tls_set.assert_called_once()
+        client.connect.assert_called_once_with("mqtt.local", 8883, 60)
+
+    @patch("nut2mqtt.mqtt.Client")
+    def test_username_login(self, mock_client_cls):
+        conf = {**MINIMAL_CONFIG["mqtt"], "port": 1883}
+        client = connect_mqtt(conf, "avail")
+        client.username_pw_set.assert_called_once_with(conf["username"], conf["password"])
+        client.tls_set.assert_not_called()
+
+    @patch("nut2mqtt.mqtt.Client")
+    def test_bad_cert_exits_cleanly(self, mock_client_cls):
+        mock_client_cls.return_value.tls_set.side_effect = FileNotFoundError("certs/ca.crt")
+        conf = {"broker": "mqtt.local", "port": 8883, "ca_cert": "certs/ca.crt"}
+        with pytest.raises(SystemExit):
+            connect_mqtt(conf, "avail")
+        mock_client_cls.return_value.connect.assert_not_called()
 
 
 # --- sanitize_slug ---
