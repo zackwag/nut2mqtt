@@ -935,7 +935,7 @@ def main():
     config = load_config()
 
     mqtt_conf = config["mqtt"]
-    mqtt_conf.setdefault("port", DEFAULT_MQTT_PORT)
+    mqtt_conf["port"] = mqtt_conf.get("port") or DEFAULT_MQTT_PORT  # blank `port:` parses as None
     ups_conf = config["ups"]
 
     base_topic = mqtt_conf.get("base_topic", DEFAULT_BASE_TOPIC)
