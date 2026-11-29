@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/zackwag/nut2mqtt/compare/v1.11.5...v1.12.0) (2026-11-29)
+
+
+### Features
+
+* TLS and client certificate options for the MQTT connection ([#50](https://github.com/zackwag/nut2mqtt/issues/50)) ([2afca11](https://github.com/zackwag/nut2mqtt/commit/2afca11dcfe8c6a698b2baf322b3131fd5f2e2d3))
+
+
+### Bug Fixes
+
+* default mqtt.port to 1883 as documented ([#51](https://github.com/zackwag/nut2mqtt/issues/51)) ([36fc3c3](https://github.com/zackwag/nut2mqtt/commit/36fc3c38180fd1c1c888d86081508d3e33d46e18))
+
 ## [1.11.5](https://github.com/zackwag/nut2mqtt/compare/v1.11.4...v1.11.5) (2026-11-25)
 
 
