@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/zackwag/nut2mqtt/compare/v1.12.0...v1.12.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* fall back to port 1883 when mqtt.port is left blank ([#53](https://github.com/zackwag/nut2mqtt/issues/53)) ([66780c3](https://github.com/zackwag/nut2mqtt/commit/66780c303795bed54efa1ff5ad7c4064a511c36e))
+
 ## [1.12.0](https://github.com/zackwag/nut2mqtt/compare/v1.11.5...v1.12.0) (2026-11-29)
 
 
