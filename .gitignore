@@ -1,6 +1,12 @@
 # Active config (contains credentials)
 config.yaml
 
+# TLS material (CA / client certificates and private keys)
+certs/
+*.crt
+*.key
+*.pem
+
 # Runtime state
 last_values.json
 device_info.json

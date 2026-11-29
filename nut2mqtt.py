@@ -118,8 +118,18 @@ def require_config(cfg, *keys):
 def validate_config(config):
     """Validate all required config keys are present and non-empty."""
     require_config(config, "mqtt", "broker")
-    require_config(config, "mqtt", "username")
-    require_config(config, "mqtt", "password")
+    mqtt_conf = config["mqtt"]
+    if bool(mqtt_conf.get("client_cert")) != bool(mqtt_conf.get("client_key")):
+        raise ValueError(
+            "Config keys 'mqtt.client_cert' and 'mqtt.client_key' must be set together"
+        )
+    if mqtt_conf.get("client_cert"):
+        # A client certificate can be the whole login; a username is optional.
+        if mqtt_conf.get("username"):
+            require_config(config, "mqtt", "password")
+    else:
+        require_config(config, "mqtt", "username")
+        require_config(config, "mqtt", "password")
     require_config(config, "ups", "name")
     require_config(config, "ups", "friendly_name")
     if not config.get("sensors"):
@@ -385,6 +395,27 @@ def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
                 time.sleep(5)
 
 
+def configure_tls(client, mqtt_conf):
+    """
+    Turn on TLS for the broker connection when the config asks for it.
+
+    TLS is used when `tls` is true or any of `ca_cert` / `client_cert` /
+    `client_key` is set. Without `ca_cert` the broker is verified against the
+    system trust store. Returns True if TLS was enabled.
+    """
+    ca_cert = mqtt_conf.get("ca_cert")
+    client_cert = mqtt_conf.get("client_cert")
+    client_key = mqtt_conf.get("client_key")
+    if not (mqtt_conf.get("tls") or ca_cert or client_cert or client_key):
+        return False
+    client.tls_set(
+        ca_certs=ca_cert or None,
+        certfile=client_cert or None,
+        keyfile=client_key or None,
+    )
+    return True
+
+
 def connect_mqtt(mqtt_conf, sensor_availability_topic):
     """Create, configure, and connect the MQTT client."""
     client = mqtt.Client(
@@ -399,10 +430,15 @@ def connect_mqtt(mqtt_conf, sensor_availability_topic):
         qos=1,
         retain=True,
     )
-    client.username_pw_set(mqtt_conf["username"], mqtt_conf["password"])
+    if mqtt_conf.get("username"):
+        client.username_pw_set(mqtt_conf["username"], mqtt_conf.get("password"))
+    use_tls = configure_tls(client, mqtt_conf)
     client.connect(mqtt_conf["broker"], mqtt_conf["port"], 60)
     client.loop_start()
-    log_info(f"Connected to MQTT at {mqtt_conf['broker']}:{mqtt_conf['port']}")
+    log_info(
+        f"Connected to MQTT at {mqtt_conf['broker']}:{mqtt_conf['port']}"
+        f"{' (TLS)' if use_tls else ''}"
+    )
     return client
 
 

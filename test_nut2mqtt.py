@@ -12,6 +12,7 @@ from nut2mqtt import (
     build_sensor_discovery,
     build_state_topic,
     build_switch_discovery,
+    configure_tls,
     first_value,
     load_last_values,
     make_entity_id,
@@ -135,6 +136,79 @@ class TestValidateConfig:
             ],
         }
         assert validate_config(cfg) is cfg
+
+    def test_missing_username_without_client_cert(self):
+        cfg = {**MINIMAL_CONFIG, "mqtt": {"broker": "mqtt.local"}}
+        with pytest.raises(KeyError, match="mqtt.username"):
+            validate_config(cfg)
+
+    def test_client_cert_makes_username_optional(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "ca_cert": "certs/ca.crt",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        assert validate_config(cfg) is cfg
+
+    def test_client_cert_with_username_still_needs_password(self):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {
+                "broker": "mqtt.local",
+                "username": "u",
+                "client_cert": "certs/client.crt",
+                "client_key": "certs/client.key",
+            },
+        }
+        with pytest.raises(KeyError, match="mqtt.password"):
+            validate_config(cfg)
+
+    @pytest.mark.parametrize("only", ["client_cert", "client_key"])
+    def test_client_cert_and_key_must_be_set_together(self, only):
+        cfg = {
+            **MINIMAL_CONFIG,
+            "mqtt": {**MINIMAL_CONFIG["mqtt"], only: "certs/client.pem"},
+        }
+        with pytest.raises(ValueError, match="must be set together"):
+            validate_config(cfg)
+
+
+# --- configure_tls ---
+
+
+class TestConfigureTls:
+    def test_off_by_default(self):
+        client = MagicMock()
+        assert configure_tls(client, MINIMAL_CONFIG["mqtt"]) is False
+        client.tls_set.assert_not_called()
+
+    def test_tls_flag_uses_system_trust_store(self):
+        client = MagicMock()
+        assert configure_tls(client, {"tls": True}) is True
+        client.tls_set.assert_called_once_with(ca_certs=None, certfile=None, keyfile=None)
+
+    def test_ca_cert_alone_enables_tls(self):
+        client = MagicMock()
+        assert configure_tls(client, {"ca_cert": "certs/ca.crt"}) is True
+        client.tls_set.assert_called_once_with(ca_certs="certs/ca.crt", certfile=None, keyfile=None)
+
+    def test_client_certificate(self):
+        client = MagicMock()
+        conf = {
+            "ca_cert": "certs/ca.crt",
+            "client_cert": "certs/client.crt",
+            "client_key": "certs/client.key",
+        }
+        assert configure_tls(client, conf) is True
+        client.tls_set.assert_called_once_with(
+            ca_certs="certs/ca.crt",
+            certfile="certs/client.crt",
+            keyfile="certs/client.key",
+        )
 
 
 # --- sanitize_slug ---
