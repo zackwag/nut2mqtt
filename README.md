@@ -214,6 +214,12 @@ duplicate entities.
 
 ---
 
+## Run as a Home Assistant App
+
+On Home Assistant OS or Supervised, you can run nut2mqtt as an app (formerly add-on) instead of a separate container. Add `https://github.com/zackwag/ha-addons` under Settings → Apps → App store → ⋮ → Repositories, then install **NUT2MQTT**. Like the container, it runs the NUT driver and `upsd` for a USB UPS, and it can also bridge UPSes on other NUT servers. Its documentation tab covers setup.
+
+---
+
 ## Run in Docker
 
 The included image bundles everything in **one container**: the UPS driver, the
@@ -292,6 +298,12 @@ to the `docker run` command.
 > **Bridge only:** to run against a NUT server you already have, add
 > `-e RUN_NUT_SERVER=0`, drop the `--device` and `-v "$PWD/nut:/etc/nut:ro"`
 > flags, and point `ups.name` at `upsname@host` in `config.yaml`.
+
+> **Several UPSes:** set `-e NUT2MQTT_CONFIG_DIR=/config` and mount a directory
+> with one bridge config per UPS (`den.yaml`, `office.yaml`, …) there instead of
+> `config.yaml`. Each runs as its own bridge, with its state in `/data/<name>/`,
+> so give each its own `mqtt.client_id` and `mqtt.base_topic`. The bundled NUT
+> server only drives the local USB UPS, so point the others at `upsname@host`.
 
 ### Running inside a Proxmox LXC
 
