@@ -79,6 +79,8 @@ docker exec nut2mqtt upsc ups
 | Env var | Default | Purpose |
 | --- | --- | --- |
 | `RUN_NUT_SERVER` | `1` | Set to `0` to skip the driver + `upsd` and run only the bridge against an existing NUT server (point `ups.name` at `upsname@host`). |
+| `NUT2MQTT_CONFIG_DIR` | — | Run one bridge per `*.yaml` in this directory instead of `/data/config.yaml`, for several UPSes in one container. Each keeps its state in `/data/<file name>/`, and needs its own `mqtt.client_id` and `mqtt.base_topic`. |
+| `NUT_CONFPATH` | `/etc/nut` | Where the NUT server config lives. |
 
 ## Proxmox LXC
 

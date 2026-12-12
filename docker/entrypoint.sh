@@ -4,29 +4,43 @@
 #
 # RUN_NUT_SERVER=0 skips the driver/upsd and runs only the bridge against an
 # existing NUT server (set ups.name to "upsname@host" in config.yaml).
+#
+# NUT2MQTT_CONFIG_DIR runs one bridge per *.yaml in that directory instead of
+# just /data/config.yaml, each in its own /data/<name> working directory, so
+# one container can bridge several UPSes (local and "upsname@host" ones).
+# NUT_CONFPATH (read by NUT itself too) moves the NUT config from /etc/nut.
 set -uo pipefail
 
 RUN_NUT_SERVER="${RUN_NUT_SERVER:-1}"
+CONFIG_DIR="${NUT2MQTT_CONFIG_DIR:-}"
+NUT_CONF="${NUT_CONFPATH:-/etc/nut}"
 UPSD_PID=""
-BRIDGE_PID=""
+BRIDGE_PIDS=()
 
 cleanup() {
   echo "[entrypoint] shutting down..."
-  [[ -n "$BRIDGE_PID" ]] && kill -TERM "$BRIDGE_PID" 2>/dev/null || true
+  for pid in "${BRIDGE_PIDS[@]}"; do
+    kill -TERM "$pid" 2>/dev/null || true
+  done
   [[ -n "$UPSD_PID" ]] && kill -TERM "$UPSD_PID" 2>/dev/null || true
   [[ "$RUN_NUT_SERVER" == "1" ]] && upsdrvctl -u root stop 2>/dev/null || true
   exit 0
 }
 trap cleanup TERM INT
 
-if [[ ! -f /data/config.yaml ]]; then
-  echo "[entrypoint] ERROR: /data/config.yaml not found — mount your bridge config there." >&2
+if [[ -n "$CONFIG_DIR" ]]; then
+  CONFIGS=("$CONFIG_DIR"/*.yaml)
+else
+  CONFIGS=(/data/config.yaml)
+fi
+if [[ ! -f "${CONFIGS[0]}" ]]; then
+  echo "[entrypoint] ERROR: no bridge config at ${CONFIGS[0]} — mount your config.yaml there." >&2
   exit 1
 fi
 
 if [[ "$RUN_NUT_SERVER" == "1" ]]; then
-  if [[ ! -f /etc/nut/ups.conf ]]; then
-    echo "[entrypoint] ERROR: /etc/nut/ups.conf not found — mount your NUT config at /etc/nut." >&2
+  if [[ ! -f "$NUT_CONF/ups.conf" ]]; then
+    echo "[entrypoint] ERROR: $NUT_CONF/ups.conf not found — mount your NUT config at $NUT_CONF." >&2
     exit 1
   fi
 
@@ -37,7 +51,7 @@ if [[ "$RUN_NUT_SERVER" == "1" ]]; then
   chown -R root:nut /run/nut 2>/dev/null || true
 
   # First [section] in ups.conf is the UPS name (no awk in slim base images).
-  UPS_NAME="$(sed -n 's/^[[:space:]]*\[\([^]]*\)\].*/\1/p' /etc/nut/ups.conf | head -n1)"
+  UPS_NAME="$(sed -n 's/^[[:space:]]*\[\([^]]*\)\].*/\1/p' "$NUT_CONF/ups.conf" | head -n1)"
   [[ -n "$UPS_NAME" ]] || UPS_NAME="ups"
 
   # Run as root: NUT is built --with-user=nut, but a passed-through USB node is
@@ -79,10 +93,18 @@ if [[ "$RUN_NUT_SERVER" == "1" ]]; then
   fi
 fi
 
-echo "[entrypoint] starting nut2mqtt..."
-cd /data
-python3 /app/nut2mqtt.py &
-BRIDGE_PID=$!
+for config in "${CONFIGS[@]}"; do
+  workdir=/data
+  if [[ -n "$CONFIG_DIR" ]]; then
+    # The bridge reads config.yaml and keeps its state files in its working directory.
+    workdir="/data/$(basename "$config" .yaml)"
+    mkdir -p "$workdir"
+    ln -sf "$config" "$workdir/config.yaml"
+  fi
+  echo "[entrypoint] starting nut2mqtt for $config..."
+  (cd "$workdir" && exec python3 /app/nut2mqtt.py) &
+  BRIDGE_PIDS+=($!)
+done
 
 # Exit as soon as either managed process stops; the container restart brings
 # the whole stack back cleanly.

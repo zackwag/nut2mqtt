@@ -60,3 +60,28 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ env.IMAGE }}
           readme-filepath: ./docker/README.md
+
+      # The ha-addons app builds FROM this image, so bump its base once the image is pushed.
+      # Prereleases (tags with a '-') don't get 'latest', and don't go to the app either.
+      - name: Open bridge bump PR in ha-addons
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        env:
+          GH_TOKEN: ${{ secrets.HA_ADDONS_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *.0) TITLE="feat(nut2mqtt): update to $VERSION" ;;
+            *) TITLE="fix(nut2mqtt): update to $VERSION" ;;
+          esac
+          gh auth setup-git
+          gh repo clone zackwag/ha-addons ha-addons -- --depth 1
+          cd ha-addons
+          git switch -c "nut2mqtt/v$VERSION"
+          sed -i "s|^FROM zackwag/nut2mqtt:.*|FROM zackwag/nut2mqtt:$VERSION|" nut2mqtt/Dockerfile
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "$TITLE"
+          git push -u origin HEAD
+          # Shallow clones are single-branch, so gh can't see the pushed branch; name it.
+          gh pr create --head "nut2mqtt/v$VERSION" --title "$TITLE" \
+            --body "Release notes: https://github.com/zackwag/nut2mqtt/releases/tag/v$VERSION"
