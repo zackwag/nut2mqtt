@@ -15,9 +15,21 @@ from nut2mqtt import sanitize_slug
 
 OPTIONS_FILE = "/data/options.json"
 OUT_DIR = Path("/tmp/nut2mqtt")
-# Sensors, commands and switches come from the example config.
+# Default sensors, commands and switches come from the example config.
 EXAMPLE_CONFIG = "/app/config.yaml.example"
 ENTRYPOINT = "/usr/local/bin/entrypoint.sh"
+
+
+def merge_sensors(defaults, overrides):
+    """Apply per-UPS sensor entries to the defaults: same key updates, new key adds."""
+    sensors = {s["key"]: dict(s) for s in defaults}
+    for override in overrides:
+        fields = {k: v for k, v in override.items() if v not in (None, "")}
+        key = fields["key"]
+        if key not in sensors and not fields.get("friendly_name"):
+            raise ValueError(f"Sensor {key!r} isn't a default, so it needs a friendly name")
+        sensors[key] = {**sensors.get(key, {"type": "sensor"}), **fields}
+    return list(sensors.values())
 
 
 def build_files(options, example):
@@ -34,7 +46,8 @@ def build_files(options, example):
             raise ValueError(f"Two UPSes share the friendly name {ups['friendly_name']!r}")
         if not host:
             driver = ups.get("driver") or "usbhid-ups"
-            ups_conf.append(f"[{ups['name']}]\n    driver = {driver}\n    port = auto\n")
+            extra = "".join(f"    {line.strip()}\n" for line in ups.get("driver_options", []))
+            ups_conf.append(f"[{ups['name']}]\n    driver = {driver}\n    port = auto\n{extra}")
             if username:
                 users[username] = password
         bridge = {
@@ -50,13 +63,17 @@ def build_files(options, example):
                 "name": f"{ups['name']}@{host}" if host else ups["name"],
                 "friendly_name": ups["friendly_name"],
             },
-            "sensors": example["sensors"],
+            "sensors": merge_sensors(example["sensors"], ups.get("sensors", [])),
         }
         if username:
             bridge["ups"]["upscmd_username"] = username
             bridge["ups"]["upscmd_password"] = password
             bridge["commands"] = example["commands"]
             bridge["switches"] = example["switches"]
+        exclude = set(ups.get("exclude", []))
+        for kind in ("sensors", "commands", "switches"):
+            if kind in bridge:
+                bridge[kind] = [e for e in bridge[kind] if e["key"] not in exclude]
         files[f"bridges/{slug}.yaml"] = yaml.safe_dump(bridge, sort_keys=False)
 
     run_nut_server = bool(ups_conf)

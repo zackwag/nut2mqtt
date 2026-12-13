@@ -56,3 +56,43 @@ def test_duplicate_friendly_names_rejected():
     ups = {"friendly_name": "UPS", "name": "ups"}
     with pytest.raises(ValueError):
         build_files({**MQTT, "upses": [ups, ups]}, EXAMPLE)
+
+
+def test_per_ups_customization():
+    options = {
+        **MQTT,
+        "upses": [
+            {
+                "friendly_name": "Living Room UPS",
+                "name": "ups",
+                "upscmd_username": "nut2mqtt",
+                "upscmd_password": "secret",
+                "driver_options": ["offdelay = 600", " ondelay = 660 "],
+                "exclude": ["input.transfer.high", "beeper.enable"],
+                "sensors": [
+                    {"key": "device.serial", "friendly_name": "Serial Number", "icon": ""},
+                    {"key": "ups.load", "friendly_name": "Load Percent"},
+                ],
+            }
+        ],
+    }
+    files, _ = build_files(options, EXAMPLE)
+
+    assert files["nut/ups.conf"].endswith("    offdelay = 600\n    ondelay = 660\n")
+    bridge = validate_config(yaml.safe_load(files["bridges/living_room_ups.yaml"]))
+    sensors = {s["key"]: s for s in bridge["sensors"]}
+    assert sensors["device.serial"] == {
+        "type": "sensor",
+        "key": "device.serial",
+        "friendly_name": "Serial Number",
+    }
+    assert sensors["ups.load"]["friendly_name"] == "Load Percent"
+    assert sensors["ups.load"]["unit"] == "%"
+    assert "input.transfer.high" not in sensors
+    assert "beeper.enable" not in {c["key"] for c in bridge["commands"]}
+
+
+def test_new_sensor_needs_friendly_name():
+    ups = {"friendly_name": "UPS", "name": "ups", "sensors": [{"key": "device.serial"}]}
+    with pytest.raises(ValueError, match="device.serial"):
+        build_files({**MQTT, "upses": [ups]}, EXAMPLE)
