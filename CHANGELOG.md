@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/zackwag/nut2mqtt/compare/v1.13.0...v1.14.0) (2026-12-13)
+
+
+### Features
+
+* generate config from Home Assistant app options ([#58](https://github.com/zackwag/nut2mqtt/issues/58)) ([8832a92](https://github.com/zackwag/nut2mqtt/commit/8832a92a3d84a91b0dc86a0b21a8d8642624da9d))
+
 ## [1.13.0](https://github.com/zackwag/nut2mqtt/compare/v1.12.1...v1.13.0) (2026-12-12)
 
 
