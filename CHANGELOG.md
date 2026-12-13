@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/zackwag/nut2mqtt/compare/v1.14.0...v1.15.0) (2026-12-13)
+
+
+### Features
+
+* per-UPS sensors, exclusions and driver options in the Home Assistant app ([#62](https://github.com/zackwag/nut2mqtt/issues/62)) ([039c681](https://github.com/zackwag/nut2mqtt/commit/039c681531498deda3d38688295a1e87f1d1fd72))
+
+
+### Bug Fixes
+
+* start upsd directly so NUT_CONFPATH's nut.conf is honored ([#60](https://github.com/zackwag/nut2mqtt/issues/60)) ([003c782](https://github.com/zackwag/nut2mqtt/commit/003c782f522c5773b0287ed508e81d760ead4a6e))
+
 ## [1.14.0](https://github.com/zackwag/nut2mqtt/compare/v1.13.0...v1.14.0) (2026-12-13)
 
 
