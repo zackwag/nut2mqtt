@@ -65,8 +65,10 @@ if [[ "$RUN_NUT_SERVER" == "1" ]]; then
   # Run upsd with -D: it stays foregrounded (so we can track it as a child and
   # it writes no pid file) but, unlike -F, does not exit when its stdin closes —
   # which is what a backgrounded shell job hands it. -D level 1 is quiet at idle.
+  # Call the binary, not Debian's /usr/sbin/upsd wrapper: the wrapper reads MODE
+  # from /etc/nut/nut.conf even when NUT_CONFPATH points elsewhere.
   echo "[entrypoint] starting upsd..."
-  upsd -D -u root &
+  /lib/nut/upsd -D -u root &
   UPSD_PID=$!
 
   # Wait for the driver's first real poll to land, not just for upsd to accept
