@@ -69,11 +69,17 @@ def test_per_ups_customization():
                 "upscmd_password": "secret",
                 "driver_options": ["offdelay = 600", " ondelay = 660 "],
                 "exclude": ["input.transfer.high", "beeper.enable"],
-                "sensors": [
-                    {"key": "device.serial", "friendly_name": "Serial Number", "icon": ""},
-                    {"key": "ups.load", "friendly_name": "Load Percent"},
-                ],
-            }
+            },
+            {"friendly_name": "Den UPS", "name": "denups", "host": "pi"},
+        ],
+        "sensors": [
+            {
+                "ups": "Living Room UPS",
+                "key": "device.serial",
+                "friendly_name": "Serial Number",
+                "icon": "",
+            },
+            {"ups": "Living Room UPS", "key": "ups.load", "friendly_name": "Load Percent"},
         ],
     }
     files, _ = build_files(options, EXAMPLE)
@@ -91,8 +97,19 @@ def test_per_ups_customization():
     assert "input.transfer.high" not in sensors
     assert "beeper.enable" not in {c["key"] for c in bridge["commands"]}
 
+    den = yaml.safe_load(files["bridges/den_ups.yaml"])
+    assert den["sensors"] == EXAMPLE["sensors"]
+
 
 def test_new_sensor_needs_friendly_name():
-    ups = {"friendly_name": "UPS", "name": "ups", "sensors": [{"key": "device.serial"}]}
+    ups = {"friendly_name": "UPS", "name": "ups"}
+    sensors = [{"ups": "UPS", "key": "device.serial"}]
     with pytest.raises(ValueError, match="device.serial"):
-        build_files({**MQTT, "upses": [ups]}, EXAMPLE)
+        build_files({**MQTT, "upses": [ups], "sensors": sensors}, EXAMPLE)
+
+
+def test_sensor_for_unknown_ups_rejected():
+    ups = {"friendly_name": "UPS", "name": "ups"}
+    sensors = [{"ups": "Garage UPS", "key": "device.serial", "friendly_name": "Serial"}]
+    with pytest.raises(ValueError, match="Garage UPS"):
+        build_files({**MQTT, "upses": [ups], "sensors": sensors}, EXAMPLE)

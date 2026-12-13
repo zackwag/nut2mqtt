@@ -37,6 +37,11 @@ def build_files(options, example):
     files = {}
     ups_conf = []
     users = {}
+    # Top-level, not per UPS: Supervisor rejects a saved UPS entry missing a nested object list.
+    custom = options.get("sensors", [])
+    unknown = {s["ups"] for s in custom} - {u["friendly_name"] for u in options["upses"]}
+    if unknown:
+        raise ValueError(f"Sensors name UPSes that aren't configured: {sorted(unknown)}")
     for ups in options["upses"]:
         slug = sanitize_slug(ups["friendly_name"])
         host = ups.get("host")
@@ -63,7 +68,14 @@ def build_files(options, example):
                 "name": f"{ups['name']}@{host}" if host else ups["name"],
                 "friendly_name": ups["friendly_name"],
             },
-            "sensors": merge_sensors(example["sensors"], ups.get("sensors", [])),
+            "sensors": merge_sensors(
+                example["sensors"],
+                [
+                    {k: v for k, v in s.items() if k != "ups"}
+                    for s in custom
+                    if s["ups"] == ups["friendly_name"]
+                ],
+            ),
         }
         if username:
             bridge["ups"]["upscmd_username"] = username
