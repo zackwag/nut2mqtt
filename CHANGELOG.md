@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/zackwag/nut2mqtt/compare/v1.15.0...v1.15.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* retry failed polls before marking the UPS offline ([#63](https://github.com/zackwag/nut2mqtt/issues/63)) ([bfb4d9f](https://github.com/zackwag/nut2mqtt/commit/bfb4d9f980d4603afc92e0e8cae70b9032a47db7))
+
 ## [1.15.0](https://github.com/zackwag/nut2mqtt/compare/v1.14.0...v1.15.0) (2026-12-13)
 
 
