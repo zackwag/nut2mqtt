@@ -17,6 +17,8 @@ from nut2mqtt import (
     first_value,
     load_last_values,
     make_entity_id,
+    make_on_message,
+    poll_loop,
     process_poll,
     read_ups,
     require_config,
@@ -621,8 +623,10 @@ class TestReadUps:
 
     @patch("nut2mqtt.subprocess.run")
     def test_returns_empty_on_failure(self, mock_run):
-        mock_run.return_value = MagicMock(returncode=1, stdout="")
-        assert read_ups("myups") == {}
+        mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="Error: timeout\n")
+        with patch("nut2mqtt.log_warning") as mock_warning:
+            assert read_ups("myups") == {}
+        assert "Error: timeout" in mock_warning.call_args[0][0]
 
     @patch("nut2mqtt.subprocess.run", side_effect=Exception("not found"))
     def test_returns_empty_on_exception(self, mock_run):
@@ -639,6 +643,50 @@ class TestReadUps:
         mock_run.return_value = MagicMock(returncode=0, stdout="")
         read_ups("myups", "/opt/nut/bin/upsc")
         assert mock_run.call_args[0][0][0] == "/opt/nut/bin/upsc"
+
+
+# --- poll retries ---
+
+
+class _StopPolling(BaseException):
+    """Breaks out of poll_loop's infinite loop."""
+
+
+class TestPollRetry:
+    def _availability(self, reads):
+        """Run one poll_loop iteration; return what it published to the sensor availability topic."""
+        client = MagicMock()
+
+        def fake_sleep(seconds):
+            if seconds == 30:
+                raise _StopPolling
+
+        with (
+            patch("nut2mqtt.read_ups", side_effect=reads) as mock_read,
+            patch("nut2mqtt.time.sleep", side_effect=fake_sleep),
+            patch("nut2mqtt.save_last_values"),
+            pytest.raises(_StopPolling),
+        ):
+            poll_loop(client, "myups", {}, {}, {}, "sensors/avail", "connected/avail", 30)
+        published = [c[0][1] for c in client.publish.call_args_list if c[0][0] == "sensors/avail"]
+        return published, mock_read.call_count
+
+    def test_failed_read_is_retried_before_marking_offline(self):
+        assert self._availability([{}, {}, {"ups.status": "OL"}]) == (["online"], 3)
+
+    def test_marks_offline_after_all_attempts_fail(self):
+        assert self._availability([{}, {}, {}]) == (["offline"], 3)
+
+    @patch("nut2mqtt.run_upscmd", return_value=True)
+    @patch("nut2mqtt.read_ups", return_value={})
+    def test_failed_read_after_command_does_not_mark_offline(self, mock_read, mock_cmd):
+        client = MagicMock()
+        on_message = make_on_message(
+            "myups", {"cmd": "beeper.toggle"}, {}, "u", "p", {}, {}, {}, "s", "b", 0
+        )
+        on_message(client, None, MagicMock(topic="cmd"))
+        mock_read.assert_called_once()
+        client.publish.assert_not_called()
 
 
 # --- run_upscmd (mocked subprocess) ---

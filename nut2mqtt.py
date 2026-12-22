@@ -29,6 +29,7 @@ DEFAULT_MQTT_PORT = 1883
 DEFAULT_POLL_INTERVAL = 30
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_RETRY_DELAY = 2
+POLL_MAX_ATTEMPTS = 3
 DEFAULT_UPSC_PATH = "upsc"
 DEFAULT_UPSCMD_PATH = "upscmd"
 
@@ -225,6 +226,7 @@ def read_ups(ups_name, upsc_path=DEFAULT_UPSC_PATH):
     try:
         result = subprocess.run([upsc_path, ups_name], capture_output=True, text=True, check=False)
         if result.returncode != 0:
+            log_warning(f"upsc failed: {result.stderr.strip()}")
             return {}
         data = {}
         for line in result.stdout.splitlines():
@@ -286,9 +288,9 @@ def read_ups_with_retry(ups_name, max_attempts, retry_delay, upsc_path=DEFAULT_U
         ups_data = read_ups(ups_name, upsc_path)
         if ups_data:
             return ups_data
-        log_warning(f"UPS not reachable, retrying {attempt}/{max_attempts}...")
-        time.sleep(retry_delay)
-    log_warning("UPS unreachable at startup — device info will be partially unknown.")
+        log_warning(f"UPS not reachable (attempt {attempt}/{max_attempts})")
+        if attempt < max_attempts:
+            time.sleep(retry_delay)
     return {}
 
 
@@ -317,6 +319,8 @@ def setup_device_info(ups_conf, max_attempts, retry_delay):
     ups_id = sanitize_slug(ups_conf["name"])
     upsc_path = ups_conf.get("upsc_path", DEFAULT_UPSC_PATH)
     ups_data = read_ups_with_retry(ups_conf["name"], max_attempts, retry_delay, upsc_path)
+    if not ups_data:
+        log_warning("UPS unreachable at startup — device info will be partially unknown.")
 
     cache = load_device_info_cache()
     cached = cache.get(ups_id, {})
@@ -785,6 +789,9 @@ def make_on_message(
     def _poll_now(client):
         time.sleep(settle_seconds)
         ups_data = read_ups(ups_name, upsc_path)
+        # Retrying here would block the MQTT thread; the poll loop decides if the UPS is offline.
+        if not ups_data:
+            return
         process_poll(
             client,
             ups_data,
@@ -909,7 +916,9 @@ def poll_loop(
     """Main polling loop — reads UPS data and processes each result."""
     while True:
         try:
-            ups_data = read_ups(ups_name, upsc_path)
+            ups_data = read_ups_with_retry(
+                ups_name, POLL_MAX_ATTEMPTS, DEFAULT_RETRY_DELAY, upsc_path
+            )
             process_poll(
                 client,
                 ups_data,
