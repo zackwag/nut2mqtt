@@ -30,6 +30,7 @@ DEFAULT_POLL_INTERVAL = 30
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_RETRY_DELAY = 2
 POLL_MAX_ATTEMPTS = 3
+NUT_TIMEOUT = 10
 DEFAULT_UPSC_PATH = "upsc"
 DEFAULT_UPSCMD_PATH = "upscmd"
 
@@ -224,7 +225,13 @@ def save_device_info_cache(cache):
 def read_ups(ups_name, upsc_path=DEFAULT_UPSC_PATH):
     """Call `upsc` to get UPS status and return as dict of key/value pairs."""
     try:
-        result = subprocess.run([upsc_path, ups_name], capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            [upsc_path, ups_name],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=NUT_TIMEOUT,
+        )
         if result.returncode != 0:
             log_warning(f"upsc failed: {result.stderr.strip()}")
             return {}
@@ -247,12 +254,17 @@ def run_upscmd(ups_name, command, username, password, upscmd_path=DEFAULT_UPSCMD
             capture_output=True,
             text=True,
             check=False,
+            timeout=NUT_TIMEOUT,
         )
         if result.returncode != 0:
             log_error(f"upscmd '{command}' failed: {result.stderr.strip()}")
             return False
         log_info(f"upscmd '{command}' executed successfully")
         return True
+    except subprocess.TimeoutExpired:
+        # Don't log the exception: its text includes the command line, password and all.
+        log_error(f"upscmd '{command}' timed out after {NUT_TIMEOUT}s, it may still have run")
+        return False
     except Exception as e:  # noqa: BLE001 - caller expects True/False, never an exception
         log_error(f"Unexpected error running upscmd '{command}': {e}")
         return False
@@ -262,7 +274,11 @@ def log_available_upscmds(ups_name, upscmd_path=DEFAULT_UPSCMD_PATH):
     """Run `upscmd -l` and log the instant commands the UPS/driver supports."""
     try:
         result = subprocess.run(
-            [upscmd_path, "-l", ups_name], capture_output=True, text=True, check=False
+            [upscmd_path, "-l", ups_name],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=NUT_TIMEOUT,
         )
         if result.returncode != 0:
             log_warning(f"Could not list UPS instant commands: {result.stderr.strip()}")

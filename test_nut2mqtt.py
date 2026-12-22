@@ -16,6 +16,7 @@ from nut2mqtt import (
     connect_mqtt,
     first_value,
     load_last_values,
+    log_available_upscmds,
     make_entity_id,
     make_on_message,
     poll_loop,
@@ -643,6 +644,34 @@ class TestReadUps:
         mock_run.return_value = MagicMock(returncode=0, stdout="")
         read_ups("myups", "/opt/nut/bin/upsc")
         assert mock_run.call_args[0][0][0] == "/opt/nut/bin/upsc"
+
+
+# --- NUT client timeouts (real subprocess) ---
+
+
+class TestNutTimeout:
+    @pytest.fixture
+    def hanging_client(self, tmp_path):
+        script = tmp_path / "hang"
+        script.write_text("#!/bin/sh\nexec sleep 5\n")
+        script.chmod(0o755)
+        with patch("nut2mqtt.NUT_TIMEOUT", 0.2):
+            yield str(script)
+
+    def test_read_ups_gives_up(self, hanging_client):
+        assert read_ups("myups", hanging_client) == {}
+
+    def test_upscmd_gives_up_without_logging_password(self, hanging_client):
+        with patch("nut2mqtt.log_error") as mock_error:
+            assert run_upscmd("myups", "test.cmd", "u", "s3cret", hanging_client) is False
+        message = mock_error.call_args[0][0]
+        assert "timed out" in message
+        assert "s3cret" not in message
+
+    def test_listing_commands_gives_up(self, hanging_client):
+        with patch("nut2mqtt.log_error") as mock_error:
+            log_available_upscmds("myups", hanging_client)
+        assert "timed out" in mock_error.call_args[0][0]
 
 
 # --- poll retries ---
