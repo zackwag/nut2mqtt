@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.2](https://github.com/zackwag/nut2mqtt/compare/v1.15.1...v1.15.2) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* **deps:** update pyyaml requirement from &gt;=6.0.4 to &gt;=6.0.5 ([#65](https://github.com/zackwag/nut2mqtt/issues/65)) ([3085087](https://github.com/zackwag/nut2mqtt/commit/3085087ba34723a91fc9eff31ec9a5adf4a380dd))
+
 ## [1.15.1](https://github.com/zackwag/nut2mqtt/compare/v1.15.0...v1.15.1) (2026-12-22)
 
 
